@@ -83,6 +83,19 @@ fn first_line(text: &str) -> String {
     text.lines().next().unwrap_or("").trim().chars().take(200).collect()
 }
 
+/// Probe everything, using a private temporary directory, never the workspace.
+pub fn survey(selection: &Selection) -> Result<Vec<ToolProbe>, String> {
+    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let scratch =
+        std::env::temp_dir().join(format!("pruvstudio-doctor-{}-{count}", std::process::id()));
+    fs::create_dir(&scratch).map_err(|error| format!("create {}: {error}", scratch.display()))?;
+    let mut tools = Toolchain::detect(selection, &scratch);
+    tools.detect_live(&scratch);
+    let _ = fs::remove_dir_all(&scratch);
+    Ok(tools.probes)
+}
+
 impl Toolchain {
     /// `scratch` is an existing private directory for throwaway probe files.
     pub fn detect(selection: &Selection, scratch: &Path) -> Self {

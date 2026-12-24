@@ -1,5 +1,5 @@
-> **As built, 24 December 2026.** This is the original proposal. The first
-> release has no UI and no RPC adapter (section 3.7). State lives in
+> **As built, 24 December 2026.** This is the original proposal. The UI is
+> a local page (`pruvstudio ui`), and there is no RPC adapter (section 3.7). State lives in
 > `.pruvstudio/`, and there is no `run.json` or workspace configuration file:
 > `report.json` is the only record, and settings are flags. Every run continues
 > after a failure as far as its inputs allow; this is not configurable per suite.

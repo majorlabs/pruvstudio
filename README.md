@@ -11,6 +11,10 @@ why, and saves a report others can check and repeat.
 
 [![ci](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml/badge.svg)](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml)
 
+![A report in Pruv Studio: Check passed, Verify failed](docs/screen.png)
+
+Use it in your browser with `pruvstudio ui`, or in a terminal:
+
 ```
 $ pruvstudio run false_property.pruv --params params.json
   ✓ Passed   Source and parameter files
@@ -68,11 +72,22 @@ pruvstudio --workspace scenarios scenario run
 The first passes, the second fails with exit code 1, and the third runs the 14
 core scenarios. Open the printed HTML report in a browser.
 
+To do the same on screen:
+
+```sh
+pruvstudio --workspace scenarios ui
+```
+
+Open the link it prints. Pick a contract and its settings, press **Run checks**,
+and read the report. The page is served from your computer only and works
+offline. The link holds a one-time key, so do not share it. Press Ctrl+C to stop.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `doctor` | Show which tools are ready and how to get the rest |
+| `ui` | Open the visual workspace in your browser; `--port` to choose the port |
 | `check SOURCE` | Compiler check |
 | `verify SOURCE` | Check, then verify postconditions with Z3 |
 | `build SOURCE` | Check, then build the contract definition |

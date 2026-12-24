@@ -7,11 +7,12 @@ use std::{
 
 use clap::{Args, Parser, Subcommand};
 use pruvstudio::{
-    model::{Report, Status, ToolStatus},
+    model::{Status, ToolStatus},
     pruv::Command as Pruv,
-    runner::{select, Inputs, Runner},
+    runner::{select, Event, Inputs, Runner},
     scenario::Catalog,
-    toolchain::{Selection, Toolchain},
+    server,
+    toolchain::{survey, Selection},
     workspace::{write_new, Workspace},
 };
 
@@ -80,6 +81,12 @@ enum Command {
         #[arg(long)]
         skip_verify: bool,
     },
+    /// Open the visual workspace in your browser. Only this computer can reach it.
+    Ui {
+        /// Port on 127.0.0.1. 0 picks a free one.
+        #[arg(long, default_value_t = 7878)]
+        port: u16,
+    },
     /// List or run test scenarios.
     Scenario {
         #[command(subcommand)]
@@ -120,16 +127,11 @@ fn json<T: serde::Serialize>(value: &T) -> Result<(), String> {
 }
 
 fn doctor(selection: &Selection, as_json: bool) -> Result<u8, String> {
-    // Probe files live in a private temporary directory, not the workspace.
-    let scratch = std::env::temp_dir().join(format!("pruvstudio-doctor-{}", std::process::id()));
-    fs::create_dir(&scratch).map_err(|error| format!("create {}: {error}", scratch.display()))?;
-    let mut tools = Toolchain::detect(selection, &scratch);
-    tools.detect_live(&scratch);
-    let _ = fs::remove_dir_all(&scratch);
+    let probes = survey(selection)?;
     if as_json {
-        json(&tools.probes)?;
+        json(&probes)?;
     } else {
-        for probe in &tools.probes {
+        for probe in &probes {
             println!(
                 "{:<17} {:<15} {} {}",
                 probe.status.label(),
@@ -143,8 +145,7 @@ fn doctor(selection: &Selection, as_json: bool) -> Result<u8, String> {
             }
         }
     }
-    let ready =
-        tools.probes.iter().all(|probe| !probe.required || probe.status == ToolStatus::Ready);
+    let ready = probes.iter().all(|probe| !probe.required || probe.status == ToolStatus::Ready);
     Ok(if ready { 0 } else { 3 })
 }
 
@@ -156,6 +157,22 @@ fn catalog(workspace: &Workspace, file: Option<&Path>) -> Result<(Catalog, Input
     let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", file.display()))?;
     let catalog = Catalog::parse(&text).map_err(|error| format!("{}: {error}", file.display()))?;
     Ok((catalog, Inputs::Directory(path.parent().unwrap_or(&workspace.root).to_owned())))
+}
+
+fn print_progress(event: Event) {
+    match event {
+        Event::Scenario(title) => eprintln!("{title}"),
+        Event::Started(_) => {}
+        Event::Finished(step) => {
+            eprintln!("  {} {:<8} {}", step.status.icon(), step.status.label(), step.title);
+            if step.status != Status::Passed {
+                eprintln!("             {}", step.summary);
+                if let Some(hint) = &step.hint {
+                    eprintln!("             Hint: {hint}");
+                }
+            }
+        }
+    }
 }
 
 fn conclude(runner: Runner, as_json: bool) -> Result<u8, String> {
@@ -216,7 +233,7 @@ fn run(cli: Cli) -> Result<u8, String> {
             &selection,
             Duration::from_secs(options.timeout),
             reproduce,
-            true,
+            Box::new(print_progress),
         )
     };
     let contract = |kind: &str, input: &Contract, commands: &[Pruv], skip_verify: bool| {
@@ -226,6 +243,10 @@ fn run(cli: Cli) -> Result<u8, String> {
     };
     match &cli.command {
         Command::Doctor => unreachable!("handled above"),
+        Command::Ui { port } => {
+            server::serve(workspace, selection, Duration::from_secs(options.timeout), *port)?;
+            Ok(0)
+        }
         Command::Check(input) => contract("check", input, &[Pruv::Check], false),
         Command::Verify(input) => contract("verify", input, &[Pruv::Check, Pruv::Verify], false),
         Command::Build(input) => contract("build", input, &[Pruv::Check, Pruv::Build], false),
@@ -263,21 +284,7 @@ fn run(cli: Cli) -> Result<u8, String> {
             conclude(runner, options.json)
         }
         Command::Runs => {
-            let mut ids: Vec<String> = match fs::read_dir(workspace.runs()?) {
-                Ok(entries) => entries
-                    .flatten()
-                    .map(|entry| entry.file_name().to_string_lossy().into_owned())
-                    .collect(),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-                Err(error) => return Err(format!("list runs: {error}")),
-            };
-            ids.sort();
-            for id in ids {
-                let report: Option<Report> = workspace
-                    .run(&id)
-                    .ok()
-                    .and_then(|path| fs::read_to_string(path.join("report.json")).ok())
-                    .and_then(|text| serde_json::from_str(&text).ok());
+            for (id, report) in workspace.history()? {
                 match report {
                     Some(report) => println!(
                         "{id}  {:<8} {:<9} {}",

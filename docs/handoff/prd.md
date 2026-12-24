@@ -2,8 +2,9 @@
 > implementation. Section 11's acceptance tests: 1 to 9, 12 to 15 and 17 are met
 > and tested. 16 is met: the first CI run passed and published its reports. 10 and 11 (stale
 > preview, receipt API) are not met: they need contract calls, which this release
-> does not make. 18 has not been tried by a second developer. FR-012 (UI) is not
-> built. FR-015's protocol discovery and FR-016 apply only once RPC is used.
+> does not make. 18 has not been tried by a second developer. FR-012 (UI) is
+> built as a local page, `pruvstudio ui`; tool paths and timeouts are still set
+> with flags, not on the page. FR-015's protocol discovery and FR-016 apply only once RPC is used.
 > In FR-007, scenarios have a timeout but no other resource limits, and
 > `Skipped` arises only from `--skip-verify`. `RPC_SCOPE_DENIED` and `STALE_REVIEW` are unused for the same reason.
 

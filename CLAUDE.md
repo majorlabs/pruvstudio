@@ -1,6 +1,7 @@
 # Pruv Studio
 
-A CLI that runs the official Parano1d Pruv tools and records evidence. Brief and
+A CLI and local screen (`pruvstudio ui`: `src/server.rs`, `ui/`) that run the
+official Parano1d Pruv tools and record evidence. Brief and
 requirements: `docs/handoff/` (`AGENT_INSTRUCTIONS.md` is binding).
 
 ## The product, in one line
@@ -29,6 +30,8 @@ plain, short sentences a newcomer can follow.
   `docs/research.md` when the qualified version in `src/toolchain.rs` changes.
 - A report field change means updating `docs/report.schema.json`; a breaking one
   bumps `REPORT_SCHEMA`.
+- The screen goes through `Runner` and decides no status itself. Insert data as
+  text, never HTML. Do not build an editor, debugger or local chain.
 - Do not add a LICENSE file. The owner has not chosen one.
 
 ## Checks

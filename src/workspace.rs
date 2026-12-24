@@ -9,7 +9,7 @@ use std::{
 
 use sha2::{Digest, Sha256};
 
-use crate::model::{Artifact, InputFile};
+use crate::model::{Artifact, InputFile, Report};
 
 pub const STATE_DIR: &str = ".pruvstudio";
 /// The official compiler's own bound on source and parameter files.
@@ -82,6 +82,60 @@ impl Workspace {
         } else {
             Err(format!("no completed run '{id}' in this workspace"))
         }
+    }
+
+    /// Every run, oldest first. A run without a readable report has none.
+    pub fn history(&self) -> Result<Vec<(String, Option<Report>)>, String> {
+        let mut ids: Vec<String> = match fs::read_dir(self.runs()?) {
+            Ok(entries) => entries
+                .flatten()
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .collect(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(format!("list runs: {error}")),
+        };
+        ids.sort();
+        Ok(ids
+            .into_iter()
+            .map(|id| {
+                let report = self.report(&id).ok();
+                (id, report)
+            })
+            .collect())
+    }
+
+    pub fn report(&self, id: &str) -> Result<Report, String> {
+        let text = fs::read_to_string(self.run(id)?.join("report.json"))
+            .map_err(|error| format!("read report: {error}"))?;
+        serde_json::from_str(&text).map_err(|error| format!("read report: {error}"))
+    }
+
+    /// Contract sources and JSON files in the workspace, by relative path.
+    /// Hidden and build directories are left out, and symlinks not followed.
+    pub fn files(&self) -> Vec<String> {
+        const MAX_FILES: usize = 500;
+        const MAX_DEPTH: usize = 6;
+        let mut found = Vec::new();
+        let mut queue = vec![(self.root.clone(), 0)];
+        while let Some((directory, depth)) = queue.pop() {
+            for entry in fs::read_dir(directory).into_iter().flatten().flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let Ok(kind) = entry.file_type() else { continue };
+                if kind.is_dir() {
+                    let skip = name.starts_with('.') || name == "target" || name == "node_modules";
+                    if !skip && depth < MAX_DEPTH {
+                        queue.push((entry.path(), depth + 1));
+                    }
+                } else if kind.is_file() && (name.ends_with(".pruv") || name.ends_with(".json")) {
+                    found.push(self.relative(&entry.path()));
+                    if found.len() == MAX_FILES {
+                        return found;
+                    }
+                }
+            }
+        }
+        found.sort();
+        found
     }
 
     pub fn create_run(&self) -> Result<RunDir, String> {

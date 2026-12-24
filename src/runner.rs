@@ -31,8 +31,18 @@ pub struct Runner {
     tools: Toolchain,
     redactor: Redactor,
     timeout: Duration,
-    progress: bool,
+    watcher: Watcher,
 }
+
+/// Something worth showing while a run is under way.
+pub enum Event<'a> {
+    Scenario(&'a str),
+    /// A tool is about to start for this step.
+    Started(&'a Step),
+    Finished(&'a Step),
+}
+
+pub type Watcher = Box<dyn FnMut(Event) + Send>;
 
 /// Where scenario inputs come from.
 pub enum Inputs {
@@ -58,7 +68,7 @@ impl Runner {
         selection: &Selection,
         timeout: Duration,
         reproduce: Vec<String>,
-        progress: bool,
+        watcher: Watcher,
     ) -> Result<Self, String> {
         let run = workspace.create_run()?;
         let mut redactor = Redactor::default();
@@ -90,21 +100,13 @@ impl Runner {
             artifacts: Vec::new(),
             cleanup: "Not Run".into(),
         };
-        Ok(Self { workspace, run, report, tools, redactor, timeout, progress })
+        Ok(Self { workspace, run, report, tools, redactor, timeout, watcher })
     }
 
     fn record(&mut self, mut step: Step) -> Status {
         step.summary = self.redactor.text(&step.summary);
         let status = step.status;
-        if self.progress {
-            eprintln!("  {} {:<8} {}", status.icon(), status.label(), step.title);
-            if status != Status::Passed {
-                eprintln!("             {}", step.summary);
-                if let Some(hint) = &step.hint {
-                    eprintln!("             Hint: {hint}");
-                }
-            }
-        }
+        (self.watcher)(Event::Finished(&step));
         self.report.steps.push(step);
         status
     }
@@ -122,6 +124,7 @@ impl Runner {
             .chain(call.arguments.iter().map(|argument| argument.as_os_str()))
             .map(|part| self.redactor.text(&part.to_string_lossy()))
             .collect();
+        (self.watcher)(Event::Started(step));
         let output = process::run(call).map_err(|error| {
             Verdict::Broken(
                 Diagnostic::ProcessStartFailed,
@@ -418,9 +421,7 @@ impl Runner {
     }
 
     pub fn scenario(&mut self, scenario: &Scenario, inputs: &Inputs) {
-        if self.progress {
-            eprintln!("{}", scenario.title);
-        }
+        (self.watcher)(Event::Scenario(&scenario.title));
         let started = Instant::now();
         let budget = Duration::from_secs(scenario.timeout_secs);
         let mut halted: Option<&str> = None;

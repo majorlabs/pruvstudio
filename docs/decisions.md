@@ -72,6 +72,24 @@ signing or mainnet access.
 There is no official `pruv` binary to download, so CI builds and caches it by
 commit. Reports are uploaded with `if: always()`. Live scenarios never run in CI.
 
+## 12. The screen is a local page over the same runner
+
+`pruvstudio ui` serves one page on 127.0.0.1 and calls the same `Runner` as the
+command line, so there is one source of statuses and one report format. This was
+postponed in decision 1 until the runner worked. It shows runs and reports. It is
+not an editor or a debugger.
+
+- Plain HTML, CSS and JavaScript compiled into the binary: no second build system
+  and no network requests. **Rejected:** a frontend framework, a desktop shell.
+- Any website open in the same browser can send requests to a local port. Every
+  API call therefore needs a random key from the printed link, sent in a header,
+  and the Host header must be local. The key is in the URL fragment, which
+  browsers do not send.
+- The page sends file names and scenario IDs, never commands. Contract text, logs
+  and reports are inserted as text, and a content security policy blocks anything
+  else. Only the files a report lists can be downloaded.
+- One run at a time.
+
 ## Dependencies
 
 Every runtime dependency offers MIT, Apache-2.0 or both, or is Unlicense/MIT

@@ -424,3 +424,125 @@ fn the_core_suite_and_workspace_scenarios_pass() {
     let (report, _) = lab.report(&["scenario", "run", "--file", "wrong.json"], 1);
     assert_eq!(status(&report, "regression"), "Not Run");
 }
+
+/// A running `pruvstudio ui`, spoken to over plain HTTP.
+struct Screen {
+    child: std::process::Child,
+    port: u16,
+    token: String,
+}
+
+impl Screen {
+    fn open(lab: &Lab) -> Self {
+        use std::io::{BufRead, BufReader};
+        let mut child = lab
+            .command(&["ui", "--port", "0"])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut link = String::new();
+        BufReader::new(child.stdout.take().unwrap()).read_line(&mut link).unwrap();
+        let (address, token) = link.trim().split_once("/#").unwrap();
+        let port = address.strip_prefix("http://127.0.0.1:").unwrap().parse().unwrap();
+        Self { child, port, token: token.into() }
+    }
+
+    fn send(&self, line: &str, host: &str, token: &str, body: &str) -> (u16, String) {
+        use std::io::{Read, Write};
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        write!(
+            stream,
+            "{line} HTTP/1.1\r\nHost: {host}\r\nX-Pruvstudio-Token: {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        let mut reply = String::new();
+        stream.read_to_string(&mut reply).unwrap();
+        let (head, body) = reply.split_once("\r\n\r\n").unwrap();
+        (head.split(' ').nth(1).unwrap().parse().unwrap(), body.into())
+    }
+
+    fn call(&self, line: &str, body: &str) -> (u16, String) {
+        self.send(line, &format!("127.0.0.1:{}", self.port), &self.token, body)
+    }
+
+    fn finished(&self) -> Value {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while Instant::now() < deadline {
+            let live: Value = serde_json::from_str(&self.call("GET /api/live", "").1).unwrap();
+            if live["busy"] == false {
+                return live;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("the run did not finish");
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+const ASK: &str = r#"{"source":"spending_cap.pruv","params":"params.json","skip_verify":false}"#;
+
+#[test]
+fn other_websites_and_unlisted_files_are_refused() {
+    let lab = Lab::new();
+    let screen = Screen::open(&lab);
+    let host = format!("127.0.0.1:{}", screen.port);
+    assert_eq!(screen.send("GET /", &host, "", "").0, 200);
+    for line in ["GET /api/workspace", "GET /api/runs", "POST /api/run", "POST /api/cancel"] {
+        assert_eq!(screen.send(line, &host, "wrong", ASK).0, 401, "{line}");
+        assert_eq!(screen.send(line, "evil.example", &screen.token, ASK).0, 403, "{line}");
+    }
+    assert!(!lab.ws().join(".pruvstudio").exists());
+
+    fs::write(lab.dir.path().join("outside.pruv"), "secret").unwrap();
+    assert_eq!(screen.call("GET /api/source?path=../outside.pruv", "").0, 404);
+    assert_eq!(screen.call("GET /api/source?path=params.json", "").0, 400);
+    assert_eq!(screen.call("GET /api/source?path=spending_cap.pruv", "").0, 200);
+
+    // No tools: the page must say Blocked, exactly like the command line.
+    assert_eq!(screen.call("POST /api/run", ASK).0, 200);
+    let live = screen.finished();
+    assert_eq!(live["status"], "Blocked");
+    let id = live["run_id"].as_str().unwrap();
+    assert_eq!(screen.call(&format!("GET /api/runs/{id}"), "").0, 200);
+    assert_eq!(screen.call(&format!("GET /api/file/{id}?path=report.html"), "").0, 200);
+    for path in ["..%2F..%2F..%2Fparams.json", "%2Fetc%2Fpasswd", "missing"] {
+        assert_eq!(screen.call(&format!("GET /api/file/{id}?path={path}"), "").0, 404, "{path}");
+    }
+    assert_eq!(screen.call("GET /api/runs/..", "").0, 404);
+}
+
+#[test]
+fn stop_ends_the_run_but_not_the_screen() {
+    let lab = Lab::new().compiler("0.1.0", "3", "sleep 60");
+    let screen = Screen::open(&lab);
+    assert_eq!(screen.call("POST /api/run", ASK).0, 200);
+    assert_eq!(screen.call("POST /api/run", ASK).0, 409);
+    std::thread::sleep(Duration::from_millis(500));
+    let started = Instant::now();
+    screen.call("POST /api/cancel", "{}");
+    let live = screen.finished();
+    assert!(started.elapsed() < Duration::from_secs(10));
+    assert_ne!(live["status"], "Passed");
+    std::thread::sleep(Duration::from_millis(400));
+    assert_eq!(screen.call("GET /api/runs", "").0, 200);
+}
+
+#[test]
+#[ignore = "needs the official pruv compiler and Z3"]
+fn the_screen_runs_a_real_contract() {
+    let lab = Lab::new().real();
+    let screen = Screen::open(&lab);
+    screen.call("POST /api/run", ASK);
+    let live = screen.finished();
+    assert_eq!(live["status"], "Passed", "{live}");
+    screen.call("POST /api/run", &ASK.replace("spending_cap", "false_property"));
+    assert_eq!(screen.finished()["status"], "Failed");
+}
