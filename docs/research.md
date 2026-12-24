@@ -57,10 +57,11 @@ printed. A source with no `ensures` is refused by `verify`.
 
 `scripts/live_pruv_contract_scenario.py` and `live_pruv_cli_scenario.py` need
 Linux `unshare` for a loopback-only network namespace; `ip`, `fuser` and
-`taskset`; an isolated node with a matching proof bank; CLI and miner from the
-same source version; Z3; a fresh output directory; and a stopped, *passed*
-fixture with `branch-a` and `branch-b`. No download for that fixture was found.
-Neither script was run.
+`taskset`; 12 CPUs, because processes are pinned to CPUs 0 to 11; an isolated node with a matching proof bank; CLI and miner from the
+same source version; Z3; and a fresh output directory. The first starts from a stopped,
+*passed* fixture with `branch-a` and `branch-b` (`NOID_PRUV_SOURCE_FIXTURE`), the
+second from the first one's output (`NOID_PRUV_CLI_SOURCE`). No download for the
+fixture was found. Neither script was run.
 
 ## 6. RPC and contract calls
 
@@ -112,6 +113,9 @@ From the [hackathon project list](https://hackathon.parano1d.org/projects):
 Searches of GitHub, npm and crates.io found nothing named Pruv Studio, and no
 Pruv language server or VS Code extension. No trademark search was done.
 
+Upstream's issue list had 16 issues, read by title: two open, on a name registry
+and CPU features. None mentions Pruv or developer tooling.
+
 ## 11. Security and platform risks
 
 | Risk | Response |
@@ -142,5 +146,4 @@ report and a static HTML view. See [decisions.md](decisions.md).
 - How to obtain or build the live qualification fixture.
 - Which Z3 versions upstream supports. No range is documented; 5.5.0 was tested.
 - Whether upstream would accept machine-readable diagnostics.
-- Upstream's open issues were not reviewed; the request for them failed.
 - Name clearance, and the project licence.

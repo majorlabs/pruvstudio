@@ -257,22 +257,34 @@ impl Toolchain {
         self.probes.push(item);
     }
 
-    /// Optional tools that only the upstream live scenarios use.
+    /// Everything the upstream live scripts need. Nothing here starts a node or
+    /// opens a fixture's database.
     pub fn detect_live(&mut self, scratch: &Path) {
-        for (name, flag, remedy) in [
-            ("parano1d-cli", "--version", "Included in the Parano1d Core archive: https://git.parano1d.org/ignotusnemo/parano1d/releases"),
-            ("parano1d-miner", "--version", "Included in the Parano1d Core archive: https://git.parano1d.org/ignotusnemo/parano1d/releases"),
-            ("python3", "--version", "Install Python 3 from your system package manager"),
-            ("unshare", "--version", "Part of util-linux; Linux only. Other systems have no equivalent the upstream scripts accept"),
+        const CORE: &str = "Included in the Parano1d Core archive: https://git.parano1d.org/ignotusnemo/parano1d/releases";
+        const PACKAGE: &str = "Install it from your system package manager";
+        for (name, variable, flag, remedy) in [
+            ("parano1d-cli", Some("NOID_PRUV_CLI"), "--version", CORE),
+            ("parano1d-miner", Some("NOID_PRUV_MINER"), "--version", CORE),
+            ("python3", None, "--version", PACKAGE),
+            ("unshare", None, "--version", "Part of util-linux; Linux only. Other systems have no equivalent the upstream scripts accept"),
+            ("ip", None, "-V", "Part of iproute2; Linux only"),
+            ("fuser", None, "-V", "Part of psmisc"),
+            ("taskset", None, "-V", "Part of util-linux; Linux only"),
+            ("git", None, "--version", PACKAGE),
         ] {
-            let mut item = entry(name, "Upstream live scenarios", false);
+            let needed = if name == "git" { "Checking the Parano1d checkout" } else { LIVE };
+            let mut item = entry(name, needed, false);
             item.remedy = Some(remedy.into());
-            if let Some(path) = process::find(name) {
+            let chosen = variable.and_then(std::env::var_os).map(PathBuf::from);
+            if let Some(path) = locate(&chosen, name) {
                 item.path = Some(path.display().to_string());
                 match probe(&path, &[flag], scratch).filter(Output::success) {
                     Some(out) => {
                         item.status = ToolStatus::Ready;
-                        item.version = Some(first_line(&out.stdout));
+                        // Some tools print their version on stderr.
+                        let line = first_line(&out.stdout);
+                        let line = if line.is_empty() { first_line(&out.stderr) } else { line };
+                        item.version = Some(line);
                         item.detail = "answered a version probe".into();
                     }
                     None => {
@@ -283,7 +295,76 @@ impl Toolchain {
             }
             self.push(item);
         }
+        self.detect_node();
+        self.push(fixture(CONTRACT_FIXTURE, &["branch-a", "branch-b"]));
+        self.push(fixture(CLI_FIXTURE, &["producer", "receiver"]));
+        self.detect_cpus();
     }
+
+    fn detect_node(&mut self) {
+        let mut item = entry(LIVE_NODE, LIVE, false);
+        item.remedy = Some("Build isolated_v2_node with the isolated-v2-fork-testnet feature and a matching isolated proof bank, then set NOID_PRUV_NODE. Guide: https://docs.parano1d.org/developers/testing".into());
+        item.detail = "NOID_PRUV_NODE does not name a program".into();
+        let chosen = std::env::var_os("NOID_PRUV_NODE").map(PathBuf::from);
+        if let Some(path) = chosen.filter(|path| process::executable(path)) {
+            item.path = Some(path.display().to_string());
+            item.status = ToolStatus::Unsupported;
+            item.detail = "found, but not checked: running it could start a node".into();
+        }
+        self.push(item);
+    }
+
+    /// The scripts pin their processes to CPUs 0 to 11.
+    fn detect_cpus(&mut self) {
+        let mut item = entry("cpus", LIVE, false);
+        let count = std::thread::available_parallelism().map_or(0, usize::from);
+        item.version = Some(count.to_string());
+        item.status = if count >= LIVE_CPUS { ToolStatus::Ready } else { ToolStatus::Unsupported };
+        item.detail = format!("{count} available; the upstream scripts use {LIVE_CPUS}");
+        item.remedy = Some(format!("Use a machine with at least {LIVE_CPUS} CPUs"));
+        self.push(item);
+    }
+}
+
+const LIVE: &str = "Upstream live scenarios";
+const LIVE_CPUS: usize = 12;
+pub const LIVE_NODE: &str = "isolated-node";
+/// Environment variables naming the input of each upstream live script.
+pub const CONTRACT_FIXTURE: &str = "NOID_PRUV_SOURCE_FIXTURE";
+pub const CLI_FIXTURE: &str = "NOID_PRUV_CLI_SOURCE";
+
+/// The same facts the scripts check first, apart from open databases.
+fn fixture(variable: &str, parts: &[&str]) -> ToolProbe {
+    let mut item = entry(variable, LIVE, false);
+    item.remedy = Some(
+        if variable == CLI_FIXTURE {
+            "Point it at the passed, stopped output of live_pruv_contract_scenario.py"
+        } else {
+            "Point it at a stopped, passed isolated fixture, such as the upstream boundary/reorg qualification fixture"
+        }
+        .into(),
+    );
+    item.detail = "no fixture directory was given".into();
+    if let Some(path) = std::env::var_os(variable).map(PathBuf::from) {
+        item.path = Some(path.display().to_string());
+        let report: Option<serde_json::Value> = fs::read_to_string(path.join("report.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
+        let passed = report.is_some_and(|report| {
+            let errors = &report["shutdown_errors"];
+            report["status"] == "passed"
+                && (errors.is_null() || errors.as_array().is_some_and(|list| list.is_empty()))
+        });
+        let complete = parts.iter().all(|part| path.join(part).join("data/mdbx.dat").is_file());
+        if passed && complete {
+            item.status = ToolStatus::Ready;
+            item.detail = "its report passed and both databases exist; not checked for use".into();
+        } else {
+            item.status = ToolStatus::Unsupported;
+            item.detail = "not a passed, stopped fixture with both databases".into();
+        }
+    }
+    item
 }
 
 /// `Name: ABI 3, 3/16 instructions, …`
@@ -291,4 +372,31 @@ pub fn abi_version(stdout: &str) -> Option<String> {
     let rest = stdout.split_once(": ABI ")?.1;
     let end = rest.find(|c: char| !c.is_ascii_digit())?;
     (end > 0).then(|| rest[..end].to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fixture_must_have_passed_and_be_complete() {
+        // Only this test uses this variable.
+        const VARIABLE: &str = "PRUVSTUDIO_TEST_FIXTURE";
+        let status = || fixture(VARIABLE, &["a", "b"]).status;
+        assert_eq!(status(), ToolStatus::Missing);
+        let dir = tempfile::tempdir().unwrap();
+        std::env::set_var(VARIABLE, dir.path());
+        assert_eq!(status(), ToolStatus::Unsupported);
+        for part in ["a", "b"] {
+            fs::create_dir_all(dir.path().join(part).join("data")).unwrap();
+            fs::write(dir.path().join(part).join("data/mdbx.dat"), "").unwrap();
+        }
+        let report = |text: &str| fs::write(dir.path().join("report.json"), text).unwrap();
+        report(r#"{"status":"failed"}"#);
+        assert_eq!(status(), ToolStatus::Unsupported);
+        report(r#"{"status":"passed","shutdown_errors":["x"]}"#);
+        assert_eq!(status(), ToolStatus::Unsupported);
+        report(r#"{"status":"passed","shutdown_errors":[]}"#);
+        assert_eq!(status(), ToolStatus::Ready);
+    }
 }

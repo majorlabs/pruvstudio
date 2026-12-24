@@ -3,6 +3,16 @@
 A CLI that runs the official Parano1d Pruv tools and records evidence. Brief and
 requirements: `docs/handoff/` (`AGENT_INSTRUCTIONS.md` is binding).
 
+## The product, in one line
+
+One place for developers to check, test and build their Pruv contracts, with a
+clear report of what passed and what failed.
+
+The problem it solves is scattered tools and unclear failures (`prj.md`, section
+2). It is not a money-safety, wallet or audit product. Before writing a README,
+pitch, form answer or feature, check it against `prj.md` and `prd.md`. Write in
+plain, short sentences a newcomer can follow.
+
 ## Rules
 
 - The official tools are authoritative. Never reimplement Pruv parsing, code

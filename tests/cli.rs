@@ -75,6 +75,8 @@ impl Lab {
         let absent = self.dir.path().join("absent");
         command
             .env_remove("PRUVSTUDIO_PARANO1D_SRC")
+            .env_remove("NOID_PRUV_SOURCE_FIXTURE")
+            .env_remove("NOID_PRUV_CLI_SOURCE")
             .arg("--workspace")
             .arg(self.ws())
             .arg("--pruv")
@@ -144,6 +146,26 @@ fn doctor_reports_readiness_without_touching_the_workspace() {
     let probes: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(probes[0]["status"], "Missing");
     assert!(probes[0]["remedy"].is_string());
+    let names: Vec<&str> =
+        probes.as_array().unwrap().iter().map(|probe| probe["name"].as_str().unwrap()).collect();
+    // FR-002: the tools, the node binary and the fixtures.
+    for name in [
+        "cargo",
+        "pruv",
+        "z3",
+        "parano1d-cli",
+        "isolated-node",
+        "python3",
+        "unshare",
+        "ip",
+        "fuser",
+        "taskset",
+        "git",
+        "NOID_PRUV_SOURCE_FIXTURE",
+        "NOID_PRUV_CLI_SOURCE",
+    ] {
+        assert!(names.contains(&name), "doctor does not report {name}");
+    }
     assert!(!lab.ws().join(".pruvstudio").exists());
 }
 
@@ -283,6 +305,10 @@ fn an_input_changed_during_the_run_fails_it() {
 fn live_scenarios_are_blocked_never_green() {
     let (report, _) = Lab::new().report(&["scenario", "run", "--suite", "live"], 3);
     assert_eq!(report["status"], "Blocked");
+    // Each script is told about its own fixture, not the other one's.
+    let said = |index: usize| report["steps"][index]["summary"].as_str().unwrap();
+    assert!(said(0).contains("NOID_PRUV_SOURCE_FIXTURE") && !said(0).contains("CLI_SOURCE"));
+    assert!(said(1).contains("NOID_PRUV_CLI_SOURCE") && !said(1).contains("SOURCE_FIXTURE"));
 }
 
 #[test]

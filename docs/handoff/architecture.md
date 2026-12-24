@@ -3,7 +3,8 @@
 > `.pruvstudio/`, and there is no `run.json` or workspace configuration file:
 > `report.json` is the only record, and settings are flags. Every run continues
 > after a failure as far as its inputs allow; this is not configurable per suite.
-> Reasons are in [`../decisions.md`](../decisions.md).
+> Scenario files have no fields for artifact expectations or a supported toolchain
+> range (section 6). Reasons are in [`../decisions.md`](../decisions.md).
 
 # Pruv Studio
 ## Technical architecture

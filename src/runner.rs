@@ -20,7 +20,7 @@ use crate::{
     pruv::{self, Command, Verdict},
     redact::Redactor,
     scenario::{Action, Expect, Outcome, Prerequisite, Scenario, SolverKind, FIXTURES},
-    toolchain::{Selection, Tool, Toolchain},
+    toolchain::{Selection, Tool, Toolchain, CLI_FIXTURE, CONTRACT_FIXTURE, LIVE_NODE},
     workspace::{describe, timestamp, RunDir, Workspace, STATE_DIR},
 };
 
@@ -543,13 +543,13 @@ impl Runner {
                 self.upstream_test(step, package, target.as_deref(), test, left)
             }
             Action::LiveScript { script } => {
-                let missing = self.live_gaps();
+                let missing = self.live_gaps(script);
                 step.hint =
                     Some("Requirements: https://docs.parano1d.org/developers/testing".into());
                 let reason = if missing.is_empty() {
                     format!("{script} was not run: this release detects live prerequisites but does not start nodes or miners")
                 } else {
-                    format!("{script} was not run. Missing: {}. This release does not start nodes or miners in any case", missing.join("; "))
+                    format!("{script} was not run. Not ready: {}. This release does not start nodes or miners in any case", missing.join("; "))
                 };
                 let code = if missing.is_empty() {
                     Diagnostic::RuntimeUnavailable
@@ -561,31 +561,22 @@ impl Runner {
         }
     }
 
-    fn live_gaps(&mut self) -> Vec<String> {
-        if !self.tools.probes.iter().any(|probe| probe.name == "unshare") {
+    /// What `script` needs and this machine does not have.
+    fn live_gaps(&mut self, script: &str) -> Vec<String> {
+        if !self.tools.probes.iter().any(|probe| probe.name == LIVE_NODE) {
             let scratch = self.run.path.join("tmp");
             self.tools.detect_live(&scratch);
         }
-        let mut gaps: Vec<String> = self
-            .tools
+        // Each script starts from a different fixture.
+        let other =
+            if script == "live_pruv_cli_scenario.py" { CONTRACT_FIXTURE } else { CLI_FIXTURE };
+        self.tools
             .probes
             .iter()
-            .filter(|probe| {
-                ["parano1d-cli", "parano1d-miner", "python3", "unshare"]
-                    .contains(&probe.name.as_str())
-                    && probe.status != ToolStatus::Ready
-            })
-            .map(|probe| probe.name.clone())
-            .collect();
-        for (variable, what) in [
-            ("NOID_PRUV_NODE", "an isolated_v2_node built with an isolated proof bank"),
-            ("NOID_PRUV_SOURCE_FIXTURE", "a stopped, passed qualification fixture"),
-        ] {
-            if !std::env::var_os(variable).is_some_and(|path| Path::new(&path).exists()) {
-                gaps.push(format!("{variable} ({what})"));
-            }
-        }
-        gaps
+            .filter(|probe| !["cargo", "parano1d-src", "git", other].contains(&probe.name.as_str()))
+            .filter(|probe| probe.status != ToolStatus::Ready)
+            .map(|probe| format!("{} ({})", probe.name, probe.detail))
+            .collect()
     }
 
     fn fixture(&self, inputs: &Inputs, name: &str) -> Result<PathBuf, String> {

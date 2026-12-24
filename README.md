@@ -3,8 +3,11 @@
 **One place for developers to check, test and build their Pruv contracts, with a
 clear report of what passed and what failed.**
 
-It runs the official [Parano1d Pruv](https://docs.parano1d.org/contracts/pruv)
-tools for you, on your machine or in CI.
+Testing a Pruv contract today means running several separate tools, setting each
+one up, and working out why a step failed. Pruv Studio runs the official
+[Parano1d](https://docs.parano1d.org/contracts/pruv) tools for you in one
+workflow, on your machine or in CI. It tells you what is missing, what failed and
+why, and saves a report others can check and repeat.
 
 [![ci](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml/badge.svg)](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml)
 
