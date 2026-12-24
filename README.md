@@ -1,10 +1,10 @@
 # Pruv Studio
 
-**Catch mistakes in your Parano1d contract before you put money in it.**
+**One place for developers to check, test and build their Pruv contracts, with a
+clear report of what passed and what failed.**
 
-Give it your contract. It runs the official
-[Pruv](https://docs.parano1d.org/contracts/pruv) checks, shows you what failed,
-and saves a report you can share.
+It runs the official [Parano1d Pruv](https://docs.parano1d.org/contracts/pruv)
+tools for you, on your machine or in CI.
 
 [![ci](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml/badge.svg)](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml)
 
