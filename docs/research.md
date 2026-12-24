@@ -101,21 +101,25 @@ together, so the report has its own schema. A JUnit export could be added.
 
 ## 10. Overlap
 
-From the entries of all 20 projects on the
-[Tools & Data track](https://hackathon.parano1d.org/projects?track=tools), as
-their teams describe them. Their code was not reviewed.
+From the published entries of all 71 projects on
+[every track](https://hackathon.parano1d.org/projects), as their teams describe
+them. The 20 Tools & Data entries, Clause and Testbed1d were read closely; the
+other tracks were searched for Pruv and testing terms. No code was reviewed.
 
-- **Clause** is closest. It is a browser IDE whose backend also runs the real
-  `pruv` and Z3, with counterexamples, a step debugger, 30 lifecycle scenarios, a
-  decompiler and optional node access. Running the official tools is therefore
-  *not* what sets Pruv Studio apart. Its entry does not mention a command-line
-  tool, CI use, saved reports with input hashes and tool versions, or running
-  Parano1d's own native tests. Those are Pruv Studio's ground.
-- **Doomsday DevKit** has a CLI, a CI gate and reports too, but tests whether an
-  *app* survives chain faults, not whether a Pruv contract is right.
-- **PruvGuard** plans to analyse one property: that a payment cannot exceed its
-  cap. **NOID Scope** includes a Pruv template generator.
-- The rest cover payments, receipts, names, explorers and wallets.
+| Project | Shared with Pruv Studio | Different |
+| --- | --- | --- |
+| **Clause** (Tools & Data, prototype) | Runs the real `pruv` and Z3; 30 lifecycle scenarios | A browser editor with a debugger and decompiler. No command line, CI or saved run evidence mentioned |
+| **Testbed1d** (Infrastructure, prototype) | Plans scenario files and a CLI runner with JSON/JUnit reports for CI | A local chain that executes contracts and apps. No Pruv checking or Z3 verification mentioned |
+| **Doomsday DevKit** (Tools & Data, prototype) | CLI, CI gate, reports | Tests whether an app survives chain faults |
+| **PruvGuard** (Tools & Data, idea) | Plans a CLI with exit codes for CI | Its own analysis of one property: payments cannot exceed a cap |
+
+So neither running the official tools nor scenarios with CI reports is unique.
+The combination not found elsewhere is: check, verify and build one contract with
+the official tools, run Parano1d's own native tests alongside, and keep evidence
+(input hashes, tool versions, raw logs, honest Blocked states) others can repeat.
+
+Consequences: do not build a contract editor or debugger (Clause) or a local
+chain (Testbed1d). A visual interface should show runs and reports.
 
 Searches of GitHub, npm and crates.io found nothing named Pruv Studio, and no
 Pruv language server or VS Code extension. No trademark search was done.
