@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # The Parano1d commit these adapters were checked against (src/toolchain.rs).
+  PARANO1D_COMMIT: 6a483f5d9510a7cceec9dbc9df73793f5eda38d2
+  Z3_VERSION: 5.5.0.0
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Z3
+        run: |
+          python3 -m venv "$RUNNER_TEMP/z3"
+          "$RUNNER_TEMP/z3/bin/pip" install "z3-solver==$Z3_VERSION"
+          echo "PRUVSTUDIO_Z3=$RUNNER_TEMP/z3/bin/z3" >> "$GITHUB_ENV"
+
+      - name: Restore the official compiler
+        id: pruv
+        uses: actions/cache@v6
+        with:
+          path: ~/pruv
+          key: pruv-${{ runner.os }}-${{ env.PARANO1D_COMMIT }}
+
+      - name: Build the official compiler
+        if: steps.pruv.outputs.cache-hit != 'true'
+        run: |
+          git init -q "$RUNNER_TEMP/parano1d"
+          cd "$RUNNER_TEMP/parano1d"
+          git fetch -q --depth 1 https://github.com/ignotusnemo/parano1d "$PARANO1D_COMMIT"
+          git checkout -q FETCH_HEAD
+          cargo build --release --locked -p noid_pruv
+          install -D target/release/pruv ~/pruv/pruv
+
+      - run: echo "PRUVSTUDIO_PRUV=$HOME/pruv/pruv" >> "$GITHUB_ENV"
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked -- --include-ignored
+      - run: cargo build --locked --release
+
+      - name: Environment
+        run: target/release/pruvstudio doctor
+
+      - name: A valid contract passes
+        run: target/release/pruvstudio --workspace scenarios run fixtures/spending_cap.pruv --params fixtures/params.json
+
+      - name: A false property fails with exit code 1
+        run: |
+          code=0
+          target/release/pruvstudio --workspace scenarios run fixtures/false_property.pruv --params fixtures/params.json || code=$?
+          test "$code" -eq 1
+
+      - name: Core scenarios
+        run: target/release/pruvstudio --workspace scenarios scenario run --suite core
+
+      # Runs after failures too: that is when a report matters most.
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pruvstudio-reports
+          path: scenarios/.pruvstudio/runs
+          include-hidden-files: true

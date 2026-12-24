@@ -1,0 +1,473 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pruv Studio report, schema version 1",
+  "description": "status is Passed only when every required step passed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "kind",
+    "started_at",
+    "finished_at",
+    "status",
+    "workspace",
+    "reproduce",
+    "environment",
+    "source",
+    "parameters",
+    "toolchain",
+    "scenarios",
+    "steps",
+    "artifacts",
+    "cleanup"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "check",
+        "verify",
+        "build",
+        "contract",
+        "scenario"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "$ref": "#/$defs/status"
+    },
+    "workspace": {
+      "type": "string"
+    },
+    "reproduce": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "arch",
+        "pruvstudio_version"
+      ],
+      "properties": {
+        "os": {
+          "type": "string"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "pruvstudio_version": {
+          "type": "string"
+        }
+      }
+    },
+    "source": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/file"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "parameters": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/file"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "toolchain": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tool"
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "minItems": 1
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifact"
+      }
+    },
+    "cleanup": {
+      "enum": [
+        "Passed",
+        "Failed",
+        "Not Run"
+      ]
+    }
+  },
+  "$defs": {
+    "status": {
+      "enum": [
+        "Passed",
+        "Failed",
+        "Blocked",
+        "Skipped",
+        "Not Run"
+      ]
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "needed_for",
+        "required",
+        "status",
+        "path",
+        "version",
+        "sha256",
+        "detail",
+        "remedy"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "needed_for": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "Ready",
+            "Missing",
+            "Unsupported",
+            "Version mismatch"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "remedy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scenario_id",
+        "title",
+        "purpose",
+        "category",
+        "layer",
+        "required",
+        "provenance",
+        "status"
+      ],
+      "properties": {
+        "scenario_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "layer": {
+          "enum": [
+            "static",
+            "formal",
+            "upstream_native",
+            "live"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "provenance": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "artifact": {
+      "description": "path is relative to the directory holding the report.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "path",
+        "media_type",
+        "sha256",
+        "bytes",
+        "redacted"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^(logs|artifacts)/[^/]+$"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "redacted": {
+          "type": "boolean"
+        }
+      }
+    },
+    "step": {
+      "description": "diagnostic_code is what the tool reported, also when a scenario expected exactly that and passed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step_id",
+        "scenario_id",
+        "layer",
+        "required",
+        "title",
+        "status",
+        "started_at",
+        "duration_ms",
+        "exit_code",
+        "tool",
+        "tool_version",
+        "command",
+        "stdout_artifact",
+        "stderr_artifact",
+        "diagnostic_code",
+        "expected",
+        "summary",
+        "hint"
+      ],
+      "properties": {
+        "step_id": {
+          "type": "string"
+        },
+        "scenario_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "layer": {
+          "enum": [
+            "static",
+            "formal",
+            "upstream_native",
+            "live"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tool": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stdout_artifact": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stderr_artifact": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "diagnostic_code": {
+          "enum": [
+            "TOOL_NOT_FOUND",
+            "TOOL_VERSION_UNSUPPORTED",
+            "INVALID_WORKSPACE",
+            "INVALID_SOURCE",
+            "INVALID_PARAMETERS",
+            "COMPILER_REJECTED",
+            "NO_POSTCONDITIONS",
+            "Z3_NOT_FOUND",
+            "Z3_COUNTEREXAMPLE",
+            "Z3_INFEASIBLE",
+            "Z3_TIMEOUT",
+            "Z3_INCONCLUSIVE",
+            "Z3_EXECUTION_ERROR",
+            "RUNTIME_UNAVAILABLE",
+            "FIXTURE_MISSING",
+            "SCENARIO_TIMEOUT",
+            "PROCESS_START_FAILED",
+            "ARTIFACT_WRITE_FAILED",
+            "INPUT_CHANGED",
+            "UNEXPECTED_OUTCOME",
+            "UPSTREAM_TEST_FAILED",
+            "CANCELLED",
+            "CLEANUP_FAILED",
+            "UNKNOWN",
+            null
+          ]
+        },
+        "expected": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

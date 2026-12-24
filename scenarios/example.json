@@ -1,0 +1,54 @@
+{
+  "schema_version": "1",
+  "scenarios": [
+    {
+      "id": "my-spending-cap",
+      "suite": "mine",
+      "title": "My spending cap verifies",
+      "purpose": "Example of a scenario for your own contract. Paths are relative to this file.",
+      "category": "postconditions",
+      "layer": "formal",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv",
+        "z3"
+      ],
+      "timeout_secs": 60,
+      "provenance": "scenarios/example.json",
+      "cleanup": "None needed; inputs are only read.",
+      "steps": [
+        {
+          "id": "verify",
+          "title": "The cap holds",
+          "action": {
+            "type": "pruv",
+            "command": "verify",
+            "source": "fixtures/spending_cap.pruv",
+            "params": "fixtures/params.json"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        },
+        {
+          "id": "regression",
+          "title": "The known-bad version is still caught",
+          "action": {
+            "type": "pruv",
+            "command": "verify",
+            "source": "fixtures/false_property.pruv",
+            "params": "fixtures/params.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "Z3_COUNTEREXAMPLE",
+            "message_contains": null
+          }
+        }
+      ]
+    }
+  ]
+}

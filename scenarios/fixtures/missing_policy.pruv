@@ -1,0 +1,38 @@
+// Incomplete on purpose: closing permission is never stated.
+contract SpendingCap {
+    param owner: address;
+    param guardian: address;
+    param shop: address;
+    param expires_at: u64;
+    param allowance: u64;
+    param fee_cap: u64;
+    param payment_cap: u64;
+
+    state left: u64 = allowance;
+    state payments: u64 = 0;
+
+    policy {
+        claim_authority = owner;
+        recovery_authority = guardian;
+        claim_recipient = shop;
+        recovery_recipient = guardian;
+        deadline_height = expires_at;
+        max_fee_micronoid = fee_cap;
+        max_payout_micronoid = payment_cap;
+        min_retained_micronoid = 0;
+        claim_can_continue = true;
+        claim_can_close = false;
+        recovery_can_continue = false;
+        unrestricted_payout_recipient = false;
+    }
+
+    call {
+        when !terminal {
+            left -= payout + fee;
+            payments += 1;
+        }
+    }
+
+    ensures left <= old(left);
+    ensures payments >= old(payments);
+}

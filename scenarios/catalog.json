@@ -1,0 +1,849 @@
+{
+  "schema_version": "1",
+  "scenarios": [
+    {
+      "id": "valid-contract",
+      "suite": "core",
+      "title": "A valid contract passes every official step",
+      "purpose": "Check, verify, build and export one complete spending contract.",
+      "category": "definition build",
+      "layer": "formal",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv",
+        "z3"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: budget_compiles_to_existing_abi_and_canonical_definition",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler accepts the source",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "spending_cap.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        },
+        {
+          "id": "verify",
+          "title": "Both postconditions hold",
+          "action": {
+            "type": "pruv",
+            "command": "verify",
+            "source": "spending_cap.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        },
+        {
+          "id": "build",
+          "title": "Definition is written",
+          "action": {
+            "type": "pruv",
+            "command": "build",
+            "source": "spending_cap.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        },
+        {
+          "id": "smt",
+          "title": "SMT-LIB query is written",
+          "action": {
+            "type": "pruv",
+            "command": "smt",
+            "source": "spending_cap.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "syntax-error",
+      "suite": "core",
+      "title": "Broken syntax is rejected",
+      "purpose": "A parse error stops the workflow with a position.",
+      "category": "compiler and parameter validation",
+      "layer": "static",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: resource_type_and_syntax_errors_are_reported",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler reports the error",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "syntax_error.pruv",
+            "params": null
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "COMPILER_REJECTED",
+            "message_contains": "syntax_error.pruv:"
+          }
+        },
+        {
+          "id": "build",
+          "title": "No definition is produced",
+          "action": {
+            "type": "pruv",
+            "command": "build",
+            "source": "syntax_error.pruv",
+            "params": null
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "COMPILER_REJECTED",
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing-parameter",
+      "suite": "core",
+      "title": "A missing parameter is rejected",
+      "purpose": "Every declared parameter must be bound.",
+      "category": "compiler and parameter validation",
+      "layer": "static",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: parameters_are_exact_typed_and_complete",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler names the parameter",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "spending_cap.pruv",
+            "params": "params_missing.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "INVALID_PARAMETERS",
+            "message_contains": "missing parameter 'allowance'"
+          }
+        }
+      ]
+    },
+    {
+      "id": "numeric-parameter",
+      "suite": "core",
+      "title": "A JSON number is rejected for u64",
+      "purpose": "JSON numbers lose precision above 2^53, so u64 values must be strings.",
+      "category": "compiler and parameter validation",
+      "layer": "static",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: parameters_are_exact_typed_and_complete",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler asks for a decimal string",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "spending_cap.pruv",
+            "params": "params_number.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "INVALID_PARAMETERS",
+            "message_contains": "canonical decimal JSON strings"
+          }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-policy",
+      "suite": "core",
+      "title": "An unstated permission is rejected",
+      "purpose": "The compiler never invents a spending permission.",
+      "category": "compiler and parameter validation",
+      "layer": "static",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: policy_never_invents_permissions_or_addresses",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler requires the field",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "missing_policy.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "COMPILER_REJECTED",
+            "message_contains": "recovery_can_close"
+          }
+        }
+      ]
+    },
+    {
+      "id": "instruction-limit",
+      "suite": "core",
+      "title": "A program over 16 instructions is rejected",
+      "purpose": "ABI 3 resource limit.",
+      "category": "compiler and parameter validation",
+      "layer": "static",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: exact_instruction_limit_and_empty_program_are_usable",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler reports the limit",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "too_many_instructions.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "COMPILER_REJECTED",
+            "message_contains": "16 instructions"
+          }
+        }
+      ]
+    },
+    {
+      "id": "register-limit",
+      "suite": "core",
+      "title": "A third state variable is rejected",
+      "purpose": "ABI 3 has two persistent registers.",
+      "category": "compiler and parameter validation",
+      "layer": "static",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: resource_type_and_syntax_errors_are_reported",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler reports the limit",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "too_many_registers.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "COMPILER_REJECTED",
+            "message_contains": "two persistent state registers"
+          }
+        }
+      ]
+    },
+    {
+      "id": "constant-overflow",
+      "suite": "core",
+      "title": "Overflow in a constant is rejected",
+      "purpose": "Compile-time arithmetic is checked, never wrapped.",
+      "category": "compiler and parameter validation",
+      "layer": "static",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: resource_type_and_syntax_errors_are_reported",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler reports the overflow",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "constant_overflow.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "COMPILER_REJECTED",
+            "message_contains": "overflows u64"
+          }
+        }
+      ]
+    },
+    {
+      "id": "false-postcondition",
+      "suite": "core",
+      "title": "A false postcondition does not verify",
+      "purpose": "The source compiles, but Z3 finds a successful call that breaks the property.",
+      "category": "postcondition verification",
+      "layer": "formal",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv",
+        "z3"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: universal_postconditions_accept_and_reject_real_solver_queries",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "check",
+          "title": "Compiler accepts the source",
+          "action": {
+            "type": "pruv",
+            "command": "check",
+            "source": "false_property.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        },
+        {
+          "id": "verify",
+          "title": "Verifier finds a violation",
+          "action": {
+            "type": "pruv",
+            "command": "verify",
+            "source": "false_property.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "Z3_COUNTEREXAMPLE",
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "infeasible-program",
+      "suite": "core",
+      "title": "A program that can never succeed does not verify",
+      "purpose": "Vacuous proofs are refused.",
+      "category": "postcondition verification",
+      "layer": "formal",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv",
+        "z3"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: universal_postconditions_accept_and_reject_real_solver_queries",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "verify",
+          "title": "Verifier reports infeasibility",
+          "action": {
+            "type": "pruv",
+            "command": "verify",
+            "source": "infeasible.pruv",
+            "params": "params.json"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "Z3_INFEASIBLE",
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "solver-missing",
+      "suite": "core",
+      "title": "A missing solver is not a pass",
+      "purpose": "Verification fails closed when Z3 cannot be started.",
+      "category": "postcondition verification",
+      "layer": "formal",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/tests/cli.rs: cli_rejects_invalid_inputs_without_creating_artifacts",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "verify",
+          "title": "Verifier cannot start Z3",
+          "action": {
+            "type": "pruv",
+            "command": "verify",
+            "source": "spending_cap.pruv",
+            "params": "params.json",
+            "solver": "missing"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "Z3_NOT_FOUND",
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "solver-inconclusive",
+      "suite": "core",
+      "title": "An inconclusive solver is not a pass",
+      "purpose": "`unknown`, which is also how a Z3 query timeout appears, is never a proof.",
+      "category": "postcondition verification",
+      "layer": "formal",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: solver_errors_partial_answers_and_timeouts_fail_closed",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "verify",
+          "title": "Verifier refuses the answer",
+          "action": {
+            "type": "pruv",
+            "command": "verify",
+            "source": "spending_cap.pruv",
+            "params": "params.json",
+            "solver": "inconclusive"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "Z3_INCONCLUSIVE",
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "solver-error",
+      "suite": "core",
+      "title": "A crashing solver is not a pass",
+      "purpose": "Solver failure is reported as an execution error.",
+      "category": "postcondition verification",
+      "layer": "formal",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/src/tests.rs: solver_errors_partial_answers_and_timeouts_fail_closed",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "verify",
+          "title": "Verifier reports the failure",
+          "action": {
+            "type": "pruv",
+            "command": "verify",
+            "source": "spending_cap.pruv",
+            "params": "params.json",
+            "solver": "broken"
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "Z3_EXECUTION_ERROR",
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "existing-output",
+      "suite": "core",
+      "title": "Existing output is never replaced",
+      "purpose": "`build` must refuse a path that already exists.",
+      "category": "definition build",
+      "layer": "static",
+      "required": true,
+      "safe_by_default": true,
+      "prerequisites": [
+        "pruv"
+      ],
+      "timeout_secs": 120,
+      "provenance": "noid_pruv/tests/cli.rs: cli_checks_builds_exports_and_preserves_existing_outputs",
+      "cleanup": "Scratch inputs are deleted with the run's tmp directory.",
+      "steps": [
+        {
+          "id": "build",
+          "title": "Compiler refuses and the file is unchanged",
+          "action": {
+            "type": "pruv",
+            "command": "build",
+            "source": "spending_cap.pruv",
+            "params": "params.json",
+            "output_exists": true
+          },
+          "expect": {
+            "outcome": "rejected",
+            "diagnostic": "ARTIFACT_WRITE_FAILED",
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "native-arithmetic",
+      "suite": "upstream",
+      "title": "Overflow and underflow reject the call",
+      "purpose": "Checked u64 arithmetic at its boundaries.",
+      "category": "payout and fee boundaries",
+      "layer": "upstream_native",
+      "required": true,
+      "safe_by_default": false,
+      "prerequisites": [
+        "cargo",
+        "parano1d_src"
+      ],
+      "timeout_secs": 3600,
+      "provenance": "noid_tx/src/experimental_object/integer_program.rs: arithmetic_is_integer_and_fails_closed_at_u64_boundaries",
+      "cleanup": "Build output stays in .pruvstudio/cache; the checkout is not written to.",
+      "steps": [
+        {
+          "id": "test",
+          "title": "Parano1d test arithmetic_is_integer_and_fails_closed_at_u64_boundaries",
+          "action": {
+            "type": "upstream_test",
+            "package": "noid_tx",
+            "target": null,
+            "test": "experimental_object::integer_program::tests::arithmetic_is_integer_and_fails_closed_at_u64_boundaries"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "native-authority-and-slot",
+      "suite": "upstream",
+      "title": "Wrong authority, slot or creation ID is refused",
+      "purpose": "Authorization is bound to the controller and exact incarnation.",
+      "category": "policy and authorization",
+      "layer": "upstream_native",
+      "required": true,
+      "safe_by_default": false,
+      "prerequisites": [
+        "cargo",
+        "parano1d_src"
+      ],
+      "timeout_secs": 3600,
+      "provenance": "noid_mempool/tests/contracts.rs: authorizations_remain_bound_to_the_current_controller_and_slot_incarnation",
+      "cleanup": "Build output stays in .pruvstudio/cache; the checkout is not written to.",
+      "steps": [
+        {
+          "id": "test",
+          "title": "Parano1d test authorizations_remain_bound_to_the_current_controller_and_slot_incarnation",
+          "action": {
+            "type": "upstream_test",
+            "package": "noid_mempool",
+            "target": "contracts",
+            "test": "authorizations_remain_bound_to_the_current_controller_and_slot_incarnation"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "native-stale-successor",
+      "suite": "upstream",
+      "title": "An authorized call cannot be retargeted",
+      "purpose": "A successor cannot change after authorization.",
+      "category": "policy and authorization",
+      "layer": "upstream_native",
+      "required": true,
+      "safe_by_default": false,
+      "prerequisites": [
+        "cargo",
+        "parano1d_src"
+      ],
+      "timeout_secs": 3600,
+      "provenance": "noid_mempool/tests/contracts.rs: recurring_successor_cannot_be_retargeted_after_authorization",
+      "cleanup": "Build output stays in .pruvstudio/cache; the checkout is not written to.",
+      "steps": [
+        {
+          "id": "test",
+          "title": "Parano1d test recurring_successor_cannot_be_retargeted_after_authorization",
+          "action": {
+            "type": "upstream_test",
+            "package": "noid_mempool",
+            "target": "contracts",
+            "test": "recurring_successor_cannot_be_retargeted_after_authorization"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "native-spending-limits",
+      "suite": "upstream",
+      "title": "Payout, recipient, fee, reserve and early close",
+      "purpose": "Each spending limit rejects a call just past it.",
+      "category": "payout and fee boundaries",
+      "layer": "upstream_native",
+      "required": true,
+      "safe_by_default": false,
+      "prerequisites": [
+        "cargo",
+        "parano1d_src"
+      ],
+      "timeout_secs": 3600,
+      "provenance": "noid_tx/tests/object_applications.rs: spending_key_obeys_reserve_recipient_and_payment_limit_and_cannot_close",
+      "cleanup": "Build output stays in .pruvstudio/cache; the checkout is not written to.",
+      "steps": [
+        {
+          "id": "test",
+          "title": "Parano1d test spending_key_obeys_reserve_recipient_and_payment_limit_and_cannot_close",
+          "action": {
+            "type": "upstream_test",
+            "package": "noid_tx",
+            "target": "object_applications",
+            "test": "spending_key_obeys_reserve_recipient_and_payment_limit_and_cannot_close"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "native-budget-successor",
+      "suite": "upstream",
+      "title": "Valid payouts update the successor",
+      "purpose": "A period budget counts fees across successive calls.",
+      "category": "payout and fee boundaries",
+      "layer": "upstream_native",
+      "required": true,
+      "safe_by_default": false,
+      "prerequisites": [
+        "cargo",
+        "parano1d_src"
+      ],
+      "timeout_secs": 3600,
+      "provenance": "noid_tx/tests/object_applications.rs: period_budget_counts_fees_and_cannot_be_reset_by_another_call",
+      "cleanup": "Build output stays in .pruvstudio/cache; the checkout is not written to.",
+      "steps": [
+        {
+          "id": "test",
+          "title": "Parano1d test period_budget_counts_fees_and_cannot_be_reset_by_another_call",
+          "action": {
+            "type": "upstream_test",
+            "package": "noid_tx",
+            "target": "object_applications",
+            "test": "period_budget_counts_fees_and_cannot_be_reset_by_another_call"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "native-deadline",
+      "suite": "upstream",
+      "title": "The deadline switches authority and recipient",
+      "purpose": "Heights just before, at and after the deadline.",
+      "category": "deadline and recovery",
+      "layer": "upstream_native",
+      "required": true,
+      "safe_by_default": false,
+      "prerequisites": [
+        "cargo",
+        "parano1d_src"
+      ],
+      "timeout_secs": 3600,
+      "provenance": "noid_tx/tests/experimental_object.rs: continuing_and_terminal_match_deadline_boundary",
+      "cleanup": "Build output stays in .pruvstudio/cache; the checkout is not written to.",
+      "steps": [
+        {
+          "id": "test",
+          "title": "Parano1d test continuing_and_terminal_match_deadline_boundary",
+          "action": {
+            "type": "upstream_test",
+            "package": "noid_tx",
+            "target": "experimental_object",
+            "test": "continuing_and_terminal_match_deadline_boundary"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "native-receipt-binding",
+      "suite": "upstream",
+      "title": "A contract receipt binds its evidence",
+      "purpose": "Tampering with the opening, body, position or path is detected.",
+      "category": "receipt verification",
+      "layer": "upstream_native",
+      "required": true,
+      "safe_by_default": false,
+      "prerequisites": [
+        "cargo",
+        "parano1d_src"
+      ],
+      "timeout_secs": 3600,
+      "provenance": "noid_block/src/contract_receipt.rs: receipt_binds_the_opening_body_position_and_merkle_path",
+      "cleanup": "Build output stays in .pruvstudio/cache; the checkout is not written to.",
+      "steps": [
+        {
+          "id": "test",
+          "title": "Parano1d test receipt_binds_the_opening_body_position_and_merkle_path",
+          "action": {
+            "type": "upstream_test",
+            "package": "noid_block",
+            "target": null,
+            "test": "contract_receipt::tests::receipt_binds_the_opening_body_position_and_merkle_path"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "live-contract-lifecycle",
+      "suite": "live",
+      "title": "Funding, calls, recovery, pruning and restart",
+      "purpose": "Unauthorized calls, deadline recovery and receipts verified by a fresh node.",
+      "category": "live pruning, restart and receipt recovery",
+      "layer": "live",
+      "required": false,
+      "safe_by_default": false,
+      "prerequisites": [
+        "live_fixture"
+      ],
+      "timeout_secs": 7200,
+      "provenance": "scripts/live_pruv_contract_scenario.py",
+      "cleanup": "Nothing is started, so nothing needs cleaning up.",
+      "steps": [
+        {
+          "id": "script",
+          "title": "Upstream live_pruv_contract_scenario.py",
+          "action": {
+            "type": "live_script",
+            "script": "live_pruv_contract_scenario.py"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "live-reviewed-cli-call",
+      "suite": "live",
+      "title": "Stale review rejection and reviewed calls",
+      "purpose": "CLI preview binding, confirmation, receipt saving and closing.",
+      "category": "live pruning, restart and receipt recovery",
+      "layer": "live",
+      "required": false,
+      "safe_by_default": false,
+      "prerequisites": [
+        "live_fixture"
+      ],
+      "timeout_secs": 7200,
+      "provenance": "scripts/live_pruv_cli_scenario.py",
+      "cleanup": "Nothing is started, so nothing needs cleaning up.",
+      "steps": [
+        {
+          "id": "script",
+          "title": "Upstream live_pruv_cli_scenario.py",
+          "action": {
+            "type": "live_script",
+            "script": "live_pruv_cli_scenario.py"
+          },
+          "expect": {
+            "outcome": "accepted",
+            "diagnostic": null,
+            "message_contains": null
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+contract Probe {
+    policy {
+        claim_authority = "o1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs8ldvsz";
+        recovery_authority = "o1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs8ldvsz";
+        claim_recipient = "o1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs8ldvsz";
+        recovery_recipient = "o1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs8ldvsz";
+        deadline_height = 1;
+        max_fee_micronoid = 0;
+        max_payout_micronoid = 0;
+        min_retained_micronoid = 0;
+        claim_can_continue = false;
+        claim_can_close = true;
+        recovery_can_continue = false;
+        recovery_can_close = true;
+        unrestricted_payout_recipient = false;
+    }
+    call {
+    }
+}
