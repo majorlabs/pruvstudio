@@ -1,8 +1,10 @@
 # Pruv Studio
 
-**Test your Pruv contract before real money touches it.** One command runs the
-official [Parano1d Pruv](https://docs.parano1d.org/contracts/pruv) compiler and Z3
-on your contract, then saves a report another developer can reproduce.
+**Catch mistakes in your Parano1d contract before you put money in it.**
+
+Give it your contract. It runs the official
+[Pruv](https://docs.parano1d.org/contracts/pruv) checks, shows you what failed,
+and saves a report you can share.
 
 [![ci](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml/badge.svg)](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml)
 
