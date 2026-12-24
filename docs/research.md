@@ -101,14 +101,21 @@ together, so the report has its own schema. A JUnit export could be added.
 
 ## 10. Overlap
 
-From the [hackathon project list](https://hackathon.parano1d.org/projects):
+From the entries of all 20 projects on the
+[Tools & Data track](https://hackathon.parano1d.org/projects?track=tools), as
+their teams describe them. Their code was not reviewed.
 
-- **Clause** is closest: a browser ABI 3 editor with Z3, a debugger and a
-  decompiler. Pruv Studio does not edit or debug; it produces repeatable local
-  and CI evidence using the official binaries.
-- **PruvGuard** analyses overpayment, **Testbed1d** offers an in-process chain,
-  and **Doomsday DevKit** does fault testing. None was seen to offer this
-  workflow, going by their descriptions; their code was not reviewed.
+- **Clause** is closest. It is a browser IDE whose backend also runs the real
+  `pruv` and Z3, with counterexamples, a step debugger, 30 lifecycle scenarios, a
+  decompiler and optional node access. Running the official tools is therefore
+  *not* what sets Pruv Studio apart. Its entry does not mention a command-line
+  tool, CI use, saved reports with input hashes and tool versions, or running
+  Parano1d's own native tests. Those are Pruv Studio's ground.
+- **Doomsday DevKit** has a CLI, a CI gate and reports too, but tests whether an
+  *app* survives chain faults, not whether a Pruv contract is right.
+- **PruvGuard** plans to analyse one property: that a payment cannot exceed its
+  cap. **NOID Scope** includes a Pruv template generator.
+- The rest cover payments, receipts, names, explorers and wallets.
 
 Searches of GitHub, npm and crates.io found nothing named Pruv Studio, and no
 Pruv language server or VS Code extension. No trademark search was done.
