@@ -1,8 +1,10 @@
 # Pruv Studio
 
-Pruv Studio runs the official [Parano1d Pruv](https://docs.parano1d.org/contracts/pruv)
-compiler and verifier on your contract, runs test scenarios, and saves a report
-showing exactly what was checked, with which tools, and what happened.
+**Test your Pruv contract before real money touches it.** One command runs the
+official [Parano1d Pruv](https://docs.parano1d.org/contracts/pruv) compiler and Z3
+on your contract, then saves a report another developer can reproduce.
+
+[![ci](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml/badge.svg)](https://github.com/majorlabs/pruvstudio/actions/workflows/ci.yml)
 
 ```
 $ pruvstudio run false_property.pruv --params params.json
